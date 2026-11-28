@@ -193,22 +193,26 @@
         <span class="fold-chev" aria-hidden="true"></span>
       </div>
     </summary>
-    {% if clients %}
     <div class="fold-body">
       <div class="user-stats" id="user-stats">
         <div class="user-stats__cell">
           <span class="user-stats__label">Всего пользователей</span>
           <span class="user-stats__value" data-stat-total>{{ clients | length }}</span>
         </div>
+        <div class="user-stats__cell" title="Уникальные клиенты, которые были в сети с 00:00 по Москве">
+          <span class="user-stats__label">Были в сети сегодня</span>
+          <span class="user-stats__value" data-stat-today>—</span>
+        </div>
         <div class="user-stats__cell">
           <span class="user-stats__label">Online</span>
-          <span class="user-stats__value is-online" data-stat-online>—</span>
+          <span class="user-stats__value is-online" data-stat-online>{{ '—' if clients else 0 }}</span>
         </div>
         <div class="user-stats__cell">
           <span class="user-stats__label">Offline</span>
-          <span class="user-stats__value is-offline" data-stat-offline>—</span>
+          <span class="user-stats__value is-offline" data-stat-offline>{{ '—' if clients else 0 }}</span>
         </div>
       </div>
+      {% if clients %}
       <div class="monitor client-monitor" id="client-monitor">
         <div class="monitor-head monitor-cols clients-cols">
           <button class="sort-btn" type="button" data-sort="name">Кто</button>
@@ -240,16 +244,14 @@
         {% endfor %}
       </div>
       <pre class="log" id="client-action-log"></pre>
-    </div>
-    {% else %}
-    <div class="fold-body">
+      {% else %}
       <div class="empty">
         <h3>Клиентов нет</h3>
         <p>После серверов выдайте человеку ссылку подписки — её вставляют в DHQ, не файл YAML.</p>
         <button class="btn" type="button" data-new-client>Выдать доступ</button>
       </div>
+      {% endif %}
     </div>
-    {% endif %}
   </details>
 
   {% include "_node_controls.html" %}

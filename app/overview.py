@@ -127,6 +127,7 @@ def probe_node(node: Node, refresh_versions: bool | None = None) -> dict[str, An
             out['client_rows'] = client_rows_from_inbounds(remote)
             try:
                 out['online_emails'] = xui.onlines()
+                out['presence_at'] = int(utcnow().timestamp())
                 out['presence_valid'] = True
             except XuiError:
                 if xui.unreachable:
@@ -154,6 +155,7 @@ def probe_presence(node: Node, include_online: bool = True) -> dict[str, Any]:
             out['client_rows'] = client_rows_from_inbounds(xui.inbounds())
             if include_online:
                 out['online_emails'] = xui.onlines()
+                out['presence_at'] = int(utcnow().timestamp())
         out['online'] = True
     except Exception as exc:
         out['error'] = str(exc)
@@ -253,6 +255,7 @@ def aggregate_client_usage(client, nodes: list[Node], probes: dict[int, dict[str
                 last_online = max(last_online, stamp)
         if client_is_online(client.slug, probe.get('online_emails') or []):
             online_now += 1
+            last_online = max(last_online, probe.get('presence_at', 0))
     return {
         'up': up,
         'down': down,

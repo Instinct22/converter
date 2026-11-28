@@ -221,6 +221,7 @@ function applyDestSni(input, meta, data, opts) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+  updateClientsSeenToday();
   bindFlagPicker(document);
   document.querySelectorAll('tbody[data-sortable]').forEach((body) => bindSort(body));
   bindReportFilters();
@@ -324,8 +325,20 @@ function applyClientPresence(clients) {
   applyUserStats();
 }
 
-// Метрика блока «Клиенты»: всего / в сети / не в сети. Считаем по строкам таблицы,
-// поэтому цифры всегда совпадают с тем, что человек видит списком ниже.
+const moscowDate = new Intl.DateTimeFormat('ru-RU', { timeZone: 'Europe/Moscow' });
+
+function updateClientsSeenToday() {
+  const value = document.querySelector('[data-stat-today]');
+  if (!value) return;
+  const today = moscowDate.format(Date.now());
+  let count = 0;
+  document.querySelectorAll('.client-row[data-seen]').forEach((row) => {
+    const seen = Number(row.dataset.seen);
+    if (seen > 0 && moscowDate.format(seen * 1000) === today) count++;
+  });
+  value.textContent = String(count);
+}
+
 function applyUserStats() {
   const box = document.getElementById('user-stats');
   if (!box) return;
@@ -342,6 +355,7 @@ function applyUserStats() {
   put('total', total);
   put('online', online);
   put('offline', total - online);
+  updateClientsSeenToday();
 }
 
 function sinceLabel(iso) {
@@ -768,6 +782,7 @@ function watchPresence(after) {
       if (after) after();
     } catch (err) {
       // Последний статус остаётся на экране, страница не перезагружается.
+      updateClientsSeenToday();
     } finally {
       busy = false;
     }
