@@ -8,10 +8,22 @@
   </div>
 </div>
 
-<div class="stats">
+<div class="stats pings-stats">
   <div class="stat-card"><div class="label">Отчётов</div><div class="value">{{ report_count }}</div></div>
   <div class="stat-card"><div class="label">Клиентов</div><div class="value">{{ client_count }}</div></div>
   <div class="stat-card"><div class="label">Клиентов с отказами</div><div class="value">{{ blocked }}</div></div>
+  <div class="stat-card">
+    <div class="label">Платформы</div>
+    <div class="value">{{ platform_counts|length }}</div>
+    <div class="row" aria-label="Клиентов по платформам" role="group">
+      {% for platform, count in platform_counts %}
+      <span class="badge neutral">{{ platform }} <strong>{{ count }}</strong></span>
+      {% endfor %}
+      {% if unspecified_platform %}
+      <span class="badge neutral">Не указана <strong>{{ unspecified_platform }}</strong></span>
+      {% endif %}
+    </div>
+  </div>
 </div>
 
 <div class="card">

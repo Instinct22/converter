@@ -74,6 +74,8 @@ button, input, select, textarea { font-family: inherit; }
 .crumbs a:hover { color: var(--text); }
 
 .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 22px; }
+.pings-stats { grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); }
+.pings-stats .badge { overflow-wrap: anywhere; }
 .stat-card {
   background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
   padding: 18px 20px;

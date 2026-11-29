@@ -363,6 +363,12 @@ def test_pings_pages_list_reporters_charts_and_sort_headers():
             )
             node_id = node.id
             client_id = client.id
+            for slug, platform in [('home', 'Windows'), ('phone', 'android'), ('unknown', '')]:
+                other = Client(name=slug, slug=slug, uuid=slug, sub_token=slug)
+                session.add(other)
+                session.flush()
+                session.add(ClientPingReport(client_id=other.id, platform=platform))
+            session.commit()
         http = TestClient(app)
         http.post('/login', data={'username': settings.admin_username, 'password': settings.admin_password})
         page = http.get('/pings')
@@ -370,6 +376,9 @@ def test_pings_pages_list_reporters_charts_and_sort_headers():
         assert 'data-sortable' in page.text
         assert 'data-sort="fail"' in page.text
         assert 'data-sort="seen"' in page.text
+        assert page.context['platform_counts'] == [('windows', 2), ('android', 1)]
+        assert page.context['unspecified_platform'] == 1
+        assert 'Не указана <strong>1</strong>' in page.text
         assert 'Офис' in page.text
         node_page = http.get(f'/pings/node/{node_id}')
         assert node_page.status_code == 200

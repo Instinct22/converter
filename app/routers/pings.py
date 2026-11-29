@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections import Counter
 from threading import Lock
 
 from sqlmodel import Session
@@ -84,6 +85,8 @@ def pings_page(request: Request, session: SessionDep):
         return redir
     nodes = recent_nodes(session)
     clients = recent_clients(session)
+    platforms = Counter((report.platform or '').strip().casefold() for _, report in clients)
+    unspecified_platform = platforms.pop('', 0)
     blocked = sum(1 for _, report in clients if availability_counts(report)['unavailable'])
     return templates.TemplateResponse(
         request, 'pings.html',
@@ -94,6 +97,8 @@ def pings_page(request: Request, session: SessionDep):
             clients=clients,
             report_count=sum(item['reports'] for item in nodes),
             client_count=len(clients),
+            platform_counts=platforms.most_common(),
+            unspecified_platform=unspecified_platform,
             blocked=blocked,
             counts=availability_counts,
             as_moscow=as_moscow,
