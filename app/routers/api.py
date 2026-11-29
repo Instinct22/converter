@@ -519,12 +519,18 @@ class ProvisionIn(BaseModel):
     template_ids: list[int] = Field(default_factory=list)
 
 
+def require_inbound_support(node: Node) -> None:
+    if node.is_grafana():
+        raise HTTPException(400, 'Сервер Grafana не поддерживает входы 3x-ui')
+
+
 @router.post('/nodes/{node_id}/provision')
 @tracked('Настройка входов')
 def api_provision_node(node_id: int, session: SessionDep, body: ProvisionIn | None = None) -> dict:
     node = session.get(Node, node_id)
     if not node:
         raise HTTPException(404, 'node not found')
+    require_inbound_support(node)
     ids = (body.template_ids if body else None) or []
     if ids:
         templates = session.exec(
@@ -579,6 +585,8 @@ def patch_node(node_id: int, body: NodePatch, session: SessionDep) -> dict:
     if data.get('enabled') is True and (node.install_kind or '') == 'grafana':
         raise HTTPException(400, 'Grafana не входит в подписку')
     template_ids = data.pop('template_ids', None)
+    if template_ids:
+        require_inbound_support(node)
     for key, value in data.items():
         setattr(node, key, value)
     if str(data.get('ssh_password') or '').strip():
@@ -625,6 +633,7 @@ def api_refresh_node_templates(node_id: int, body: ProvisionIn, session: Session
     node = session.get(Node, node_id)
     if not node:
         raise HTTPException(404, 'node not found')
+    require_inbound_support(node)
     if 'template_ids' not in body.model_fields_set:
         raise HTTPException(422, 'Для сверки входов явно укажите template_ids')
     try:
@@ -643,6 +652,7 @@ def api_apply_node_templates(node_id: int, body: ProvisionIn, session: SessionDe
     node = session.get(Node, node_id)
     if not node:
         raise HTTPException(404, 'node not found')
+    require_inbound_support(node)
     if 'template_ids' not in body.model_fields_set:
         raise HTTPException(422, 'Для изменения входов явно укажите template_ids')
     logs = apply_node_templates(session, node, body.template_ids)
@@ -849,10 +859,11 @@ def delete_template(template_id: int, session: SessionDep) -> dict:
     row = session.get(InboundTemplate, template_id)
     if not row:
         raise HTTPException(404)
-    if session.exec(select(NodeTemplateAssignment.node_id).where(
+    assigned = session.exec(select(Node.name).join(NodeTemplateAssignment).where(
         NodeTemplateAssignment.template_id == template_id
-    ).limit(1)).first() is not None:
-        raise HTTPException(409, 'Сначала снимите шаблон с серверов, на которых он назначен')
+    ).order_by(Node.name, Node.id)).all()
+    if assigned:
+        raise HTTPException(409, 'Сначала снимите шаблон с серверов: ' + ', '.join(assigned))
     session.delete(row)
     try:
         session.commit()

@@ -624,7 +624,7 @@ def ensure_default_node_templates(session: Session) -> None:
     if marker is None or marker.value != 'pending':
         return
     ids = session.exec(select(InboundTemplate.id).where(InboundTemplate.enabled.is_(True))).all()
-    for node_id in session.exec(select(Node.id)):
+    for node_id in session.exec(select(Node.id).where(Node.install_kind.is_distinct_from('grafana'))):
         if not node_template_ids(session, node_id):
             session.add_all([NodeTemplateAssignment(node_id=node_id, template_id=tid) for tid in ids])
     marker.value = 'done'

@@ -206,6 +206,35 @@ def test_assignment_migration_only_runs_for_database_without_assignment_table(db
     assert provision.templates_for_node(db, n) == []
 
 
+def test_grafana_assignments_are_removed_and_cannot_return(db):
+    grafana, panel = node('Grafana', False), node('3x-ui', False)
+    grafana.install_kind = 'grafana'
+    yahoo = InboundTemplate(name='8443 Yahoo', port=8443)
+    keep = InboundTemplate(name='443 Apple', port=443)
+    db.add_all([grafana, panel, yahoo, keep])
+    db.commit()
+    provision.set_node_template_ids(db, grafana.id, [yahoo.id, keep.id])
+    provision.set_node_template_ids(db, panel.id, [keep.id])
+    db.add(AppSetting(key='migrate_node_template_assignments', value='pending'))
+    db.commit()
+
+    database.init_db(db.get_bind())
+    provision.ensure_default_node_templates(db)
+    assert provision.node_template_ids(db, grafana.id) == []
+    assert provision.node_template_ids(db, panel.id) == [keep.id]
+    with pytest.raises(HTTPException) as err:
+        api.patch_node(grafana.id, api.NodePatch(template_ids=[yahoo.id]), db)
+    assert err.value.status_code == 400
+    for handler in (api.api_apply_node_templates, api.api_refresh_node_templates):
+        with pytest.raises(HTTPException) as err:
+            handler(grafana.id, api.ProvisionIn(template_ids=[yahoo.id]), db)
+        assert err.value.status_code == 400
+    assert api.delete_template(yahoo.id, db)['ok']
+    with pytest.raises(HTTPException) as err:
+        api.delete_template(keep.id, db)
+    assert err.value.status_code == 409 and panel.name in err.value.detail
+
+
 def test_old_install_log_handoff_is_idempotent(db):
     n = node()
     n.install_log = 'Панель готова\nЛогин: old-user\nПароль: old-pass'

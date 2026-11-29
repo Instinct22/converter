@@ -212,7 +212,22 @@
           <span class="user-stats__value is-offline" data-stat-offline>{{ '—' if clients else 0 }}</span>
         </div>
       </div>
+      <details id="client-bulk-result" hidden>
+        <summary></summary>
+        <pre class="log show"></pre>
+      </details>
       {% if clients %}
+      <div class="row client-bulk" id="client-bulk">
+        <label><input type="checkbox" data-select-all> Выбрать всех</label>
+        <span data-selected-count aria-live="polite">Выбрано 0</span>
+        <select aria-label="Действие для выбранных клиентов" disabled>
+          <option value="extend">Продлить на 30 дней</option>
+          <option value="enable">Включить доступ</option>
+          <option value="disable">Отключить доступ</option>
+          <option value="delete">Удалить клиентов</option>
+        </select>
+        <button type="button" class="btn small secondary" data-bulk-apply disabled>Применить</button>
+      </div>
       <div class="monitor client-monitor" id="client-monitor">
         <div class="monitor-head monitor-cols clients-cols">
           <button class="sort-btn" type="button" data-sort="name">Кто</button>
@@ -225,6 +240,7 @@
         {% for c in clients %}
         <article class="monitor-row monitor-cols clients-cols client-row" data-client="{{ c.id }}" data-slug="{{ c.slug }}" data-name="{{ c.name }}" data-days="{{ days_left(c) }}" data-used="0" data-online="0" data-seen="{{ c.last_online or 0 }}">
           <div class="monitor-main">
+            <input type="checkbox" data-select-client aria-label="Выбрать клиента {{ c.name }}">
             <span class="status-dot {{ 'bad' if is_expired(c) else 'ok' }}" data-cdot></span>
             <strong>{{ c.name }}</strong>
           </div>
@@ -384,6 +400,7 @@ const clientSort = document.getElementById('client-monitor')
 XUI.bindFolds(document);
 XUI.initTemplatePicker(document);
 XUI.initClientControls(document, 'client-action-log');
+XUI.initClientBulk();
 XUI.initNodeForm();
 // Обновление панели/ядра: клик по жёлтой стрелке ↑ → окно подтверждения → запуск через API.
 let updPending = null;

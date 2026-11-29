@@ -1031,6 +1031,82 @@ function initTemplatePicker(scope) {
   root.querySelectorAll('.tpl-dropdown').forEach((nodeRoot) => syncClash(nodeRoot));
 }
 
+function initClientBulk() {
+  const result = document.getElementById('client-bulk-result');
+  if (!result) return;
+  const storageKey = 'client-bulk-result';
+  function showResult(report) {
+    result.querySelector('summary').textContent = report.summary;
+    result.querySelector('pre').textContent = report.lines.join('\n');
+    result.hidden = false;
+    result.open = report.errors > 0;
+  }
+  try {
+    const previous = sessionStorage.getItem(storageKey);
+    sessionStorage.removeItem(storageKey);
+    if (previous) showResult(JSON.parse(previous));
+  } catch {}
+
+  const bar = document.getElementById('client-bulk');
+  if (!bar) return;
+  const monitor = document.getElementById('client-monitor');
+  const boxes = [...monitor.querySelectorAll('[data-select-client]')];
+  const all = bar.querySelector('[data-select-all]');
+  const count = bar.querySelector('[data-selected-count]');
+  const action = bar.querySelector('select');
+  const apply = bar.querySelector('[data-bulk-apply]');
+  function updateSelection() {
+    const n = boxes.filter(box => box.checked).length;
+    all.checked = n === boxes.length;
+    all.indeterminate = n > 0 && n < boxes.length;
+    count.textContent = 'Выбрано ' + n;
+    action.disabled = apply.disabled = n === 0;
+  }
+  monitor.addEventListener('change', updateSelection);
+  all.onchange = () => {
+    boxes.forEach(box => { box.checked = all.checked; });
+    updateSelection();
+  };
+  updateSelection();
+  apply.onclick = async () => {
+    const selected = boxes.filter(box => box.checked);
+    if (!selected.length || apply.disabled) return;
+    const label = action.selectedOptions[0].textContent;
+    const deleting = action.value === 'delete';
+    const question = label + '? Выбрано клиентов: ' + selected.length + '.';
+    if (!confirm(deleting ? question + ' Их подписки перестанут работать.' : question)) return;
+    const changes = { extend: { add_days: 30 }, enable: { enable: true }, disable: { enable: false } };
+    const body = changes[action.value];
+    all.disabled = apply.disabled = action.disabled = true;
+    monitor.inert = true;
+    result.hidden = true;
+    let completed = 0;
+    const lines = [];
+    for (const [index, box] of selected.entries()) {
+      const row = box.closest('[data-client]');
+      count.textContent = 'Обработка ' + (index + 1) + ' из ' + selected.length;
+      try {
+        const data = await api('/api/clients/' + row.dataset.client, deleting ? 'DELETE' : 'PATCH', body);
+        if (deleting ? !data.ok : !data.client) {
+          throw new Error((data.logs || []).join('\n') || 'Операция не подтверждена');
+        }
+        completed++;
+        lines.push(row.dataset.name + ' — ' + label, ...(data.logs || []));
+      } catch (err) {
+        lines.push(row.dataset.name + ' — ' + err.message);
+      }
+    }
+    const report = {
+      summary: label + '. Подтверждено в Master: ' + completed + ' из ' + selected.length,
+      errors: selected.length - completed,
+      lines,
+    };
+    showResult(report);
+    try { sessionStorage.setItem(storageKey, JSON.stringify(report)); } catch { window.alert(report.summary + '\n' + lines.join('\n')); }
+    location.reload();
+  };
+}
+
 // Кнопки клиентов (форма доступа, +30 дней, YAML, удалить, «Сверить с серверами»).
 // Разметка модалок — _client_controls.html, logId — куда писать логи сверки и создания.
 function initClientControls(scope, logId) {
@@ -1270,5 +1346,5 @@ window.XUI = {
   api, submitInstall, toast, showLog, copyText, busy, withBusy, openModal, closeModal, bindFlagPicker,
   pullDestSni, applyDestSni, bindSort, bindFolds, applyClientPresence, applyUserStats, applyNodeRf,
   applyNodeVersions, watchPresence,
-  initTemplatePicker, initClientControls, initNodeForm,
+  initTemplatePicker, initClientControls, initClientBulk, initNodeForm,
 };

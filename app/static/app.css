@@ -322,6 +322,11 @@ input:focus, textarea:focus, select:focus {
   }
 }
 .client-actions { flex-wrap: nowrap; }
+.client-bulk { margin: 12px 0; }
+.client-bulk label { display: inline-flex; align-items: center; gap: 6px; }
+.client-bulk select { width: auto; }
+.client-bulk input, [data-select-client] { width: 16px; height: 16px; flex: none; accent-color: var(--accent); }
+#client-bulk-result { margin: 12px 0; }
 .term { font-weight: 600; }
 .term-closed, .term-urgent { color: var(--danger); }
 .term-soon { color: var(--warn); }

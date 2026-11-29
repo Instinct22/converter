@@ -113,6 +113,9 @@ def init_db(target_engine=None) -> None:
                 key='migrate_node_template_assignments', value='pending'))
         _ensure_columns(conn, 'inboundtemplate', {**LEGACY_TEMPLATE_COLUMNS, **TEMPLATE_COLUMNS})
         _ensure_columns(conn, 'node', NODE_COLUMNS)
+        # Older releases assigned inbound templates to monitoring-only hosts.
+        conn.execute(text("DELETE FROM nodetemplateassignment WHERE node_id IN "
+                          "(SELECT id FROM node WHERE install_kind = 'grafana')"))
         _ensure_columns(conn, 'nodeinbound', NODEINBOUND_COLUMNS)
         _ensure_columns(conn, 'client', {'cabinet_account_id': 'TEXT', 'last_online': 'INTEGER DEFAULT 0'})
         conn.execute(text('CREATE UNIQUE INDEX IF NOT EXISTS uq_client_cabinet_account '
