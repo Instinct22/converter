@@ -44,6 +44,7 @@
         <button class="sort-btn" type="button" data-sort="ports">Входы</button>
         <button class="sort-btn" type="button" data-sort="cpu">Состояние</button>
         <span class="col-cap">Агент</span>
+        <span class="col-cap" title="Блокировка рекламных доменов">Антиреклама</span>
         <button class="sort-btn" type="button" data-sort="fw">Файрвол</button>
         <span class="col-cap">В Clash<span class="th-hint">в подписке</span></span>
         <span></span>
@@ -150,6 +151,7 @@
             <a class="agent-history" href="/logs?{{ {'source':'worker', 'q':n.name}|urlencode }}" data-agent-history title="{{ agent_label }} · Открыть логи" aria-label="{{ n.name }} · {{ agent_label }} · Открыть логи"><span class="status-dot {{ 'ok' if n.exporter_state == 'done' else ('warn' if n.exporter_state == 'installing' else 'bad') }}" data-agent-dot></span></a>
             <button type="button" class="agent-install" data-agent-install="{{ n.id }}" title="Установить агент на {{ n.name }}" aria-label="Установить агент на {{ n.name }}" {% if n.exporter_state == 'done' %}hidden{% endif %} {% if n.exporter_state == 'installing' or n.install_state == 'installing' %}disabled{% endif %}>{{ '…' if n.exporter_state == 'installing' else '↓' }}</button>
           </div>
+          <div class="adblock-cell">{% if not n.is_grafana() %}<span role="img" class="status-dot warn" data-adblock-dot title="Блокировка рекламы: нет данных" aria-label="Блокировка рекламы: нет данных"></span>{% else %}—{% endif %}</div>
           <span class="fw-tag {{ 'on' if n.firewall_on else '' }}" title="{{ n.firewall_note or '' }}">{{ 'вкл' if n.firewall_on else 'выкл' }}</span>
           <div class="node-clash">
             {% if n.install_kind == 'grafana' %}
@@ -309,6 +311,13 @@ async function loadOverview(refreshVersions = false) {
     const agentDot = row.querySelector('[data-agent-dot]');
     const install = row.querySelector('[data-agent-install]');
     const state = n.exporter_state;
+    const ads = row.querySelector('[data-adblock-dot]');
+    if (ads) {
+      const applied = n.adblock_applied;
+      ads.className = 'status-dot ' + (applied === true ? 'ok' : applied === false ? 'bad' : 'warn');
+      ads.title = 'Блокировка рекламы: ' + (applied === true ? 'применено' : applied === false ? 'не применено' : 'нет данных');
+      ads.setAttribute('aria-label', ads.title);
+    }
     agentDot.className = 'status-dot ' + (state === 'done' ? 'ok' : state === 'installing' ? 'warn' : 'bad');
     const agentNote = state === 'done' ? 'Агент установлен. Доставка метрик подтверждена при установке.' : (n.exporter_note || 'Агент не установлен');
     const history = row.querySelector('[data-agent-history]');

@@ -118,7 +118,10 @@ def test_finished_install_keeps_the_token_and_shows_the_password_once(monkeypatc
 
         monkeypatch.setattr('app.provision.disable_node_subscription', lambda node: 'ok')
         monkeypatch.setattr('app.firewall.sync_node_firewall', firewall)
+        configured = []
+        monkeypatch.setattr('app.xui_install.apply_adblock', lambda node: configured.append(node.id))
         apply_install_result(session, node.id, runner=runner)
+        assert configured == [node.id]
         session.refresh(node)
         assert node.api_token == 'secret-token'
         from app.routers.api import take_install_credentials

@@ -249,7 +249,7 @@ input:focus, textarea:focus, select:focus {
 }
 .monitor-cols > * { min-width: 0; }
 .nodes-cols {
-  grid-template-columns: minmax(0, 0.66fr) 86px 86px 84px minmax(0, 0.62fr) minmax(0, 1.05fr) minmax(0, 0.9fr) 54px 52px 76px 150px;
+  grid-template-columns: minmax(0, 0.66fr) 86px 86px 84px minmax(0, 0.62fr) minmax(0, 1.05fr) minmax(0, 0.9fr) 54px 92px 52px 76px 150px;
 }
 /* Заголовок «Из РФ» вместе со стрелкой сортировки не должен ломать сетку */
 .nodes-cols .sort-rf {
@@ -272,7 +272,7 @@ input:focus, textarea:focus, select:focus {
 @media (max-width: 1400px) {
   .nodes-cols {
     gap: 8px;
-    grid-template-columns: minmax(0, 0.66fr) 78px 78px 78px minmax(0, 0.62fr) minmax(0, 1fr) minmax(0, 0.85fr) 46px 48px 70px 142px;
+    grid-template-columns: minmax(0, 0.66fr) 78px 78px 78px minmax(0, 0.62fr) minmax(0, 1fr) minmax(0, 0.85fr) 46px 92px 48px 70px 142px;
   }
 }
 .nodes-cols [data-rf-label] { justify-self: start; white-space: nowrap; }
@@ -299,6 +299,7 @@ input:focus, textarea:focus, select:focus {
 }
 .nodes-cols .col-cap .th-hint { text-align: center; white-space: nowrap; }
 .agent-cell { display: flex; align-items: center; justify-content: center; gap: 5px; }
+.adblock-cell { display: flex; align-items: center; justify-content: center; gap: 8px; }
 .agent-install { cursor: pointer; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: inherit; }
 .agent-install:disabled { cursor: wait; }
 .agent-history { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; min-height: 30px; border-radius: 6px; }
@@ -941,6 +942,8 @@ details.help p, details.help li { color: var(--muted); font-size: 13.5px; line-h
   /* Шапка скрыта, поэтому подпись переключателя показываем прямо в строке */
   .agent-cell { justify-content: flex-start; }
   .agent-cell::before { content: "Агент"; color: var(--muted); }
+  .adblock-cell { justify-content: flex-start; }
+  .adblock-cell::before { content: "Антиреклама"; color: var(--muted); }
   [data-last-online]::before { content: "Был в сети · "; }
   .node-clash { justify-content: flex-start; gap: 10px; align-items: center; }
   .node-clash::before {

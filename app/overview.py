@@ -7,6 +7,7 @@ from typing import Any
 from sqlalchemy import update
 from sqlmodel import Session
 
+from app.adblock import adblock_status
 from app.models import Client, Node, utcnow
 from app.node_updates import read_updates, store_updates, reconcile_update
 from app.util import cpu_percent
@@ -102,6 +103,10 @@ def _probe_admin_details(xui: XuiClient, node: Node, out: dict, refresh_versions
         out['last_online'] = {key: online_epoch(value) for key, value in xui.last_online().items()}
     except XuiError:
         pass
+    try:
+        out['adblock_applied'] = adblock_status(xui)
+    except XuiError:
+        out['adblock_applied'] = None
 
 
 def probe_node(node: Node, refresh_versions: bool | None = None) -> dict[str, Any]:

@@ -16,6 +16,7 @@ import threading
 from sqlmodel import Session, select
 
 from app.activity import worker_state
+from app.adblock import apply_adblock
 from app.models import Node
 from app.ssh_access import verify_install_host
 from app.xui import normalize_panel_url, public_host_from_url
@@ -389,7 +390,12 @@ def apply_install_result(session: Session, node_id: int, runner=None) -> None:
     except XuiError as exc:
         node.enabled = False
         node.last_error = str(exc)
-    worker_state(session, node, 'install', 'Установка 3x-ui', 'ok' if node.enabled else 'warning',
+    if node.enabled:
+        try:
+            apply_adblock(node)
+        except XuiError as exc:
+            node.last_error = f'Блокировка рекламы: {exc}'
+    worker_state(session, node, 'install', 'Установка 3x-ui', 'warning' if node.last_error else 'ok',
                  node.last_error or 'Панель установлена')
     node.install_state = 'done'
     save_install_credentials(session, node, creds.get('MASTER_USER', ''), creds.get('MASTER_PASS', ''))

@@ -10,6 +10,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlmodel import Session, select
 
 from app.activity import tracked, worker_state
+from app.adblock import apply_adblock
 from app.deps import SessionDep, require_admin
 from app.fail2ban import GuardView, _remember, guard_snapshot, guard_totals, read_bans, sync_node_guard, unban
 from app.firewall import sync_node_firewall
@@ -478,6 +479,19 @@ def api_node_logs(node_id: int, session: SessionDep) -> dict:
             return {'ok': True, 'logs': xui.server_logs()}
     except XuiError as exc:
         raise HTTPException(400, str(exc)) from exc
+
+
+@router.post('/nodes/{node_id}/adblock')
+@tracked('Блокировка рекламных доменов')
+def api_apply_adblock(node_id: int, session: SessionDep) -> dict:
+    node = session.get(Node, node_id)
+    if not node or node.is_grafana():
+        raise HTTPException(404, 'Нода 3x-ui не найдена')
+    try:
+        apply_adblock(node)
+    except XuiError as exc:
+        raise HTTPException(502, str(exc)) from exc
+    return {'ok': True}
 
 
 @router.post('/nodes/{node_id}/restart-xray')
@@ -1154,6 +1168,7 @@ def overview(session: SessionDep, refresh_versions: bool = False) -> dict:
                 'udp': st.get('udp'),
                 'inbound_count': probe.get('inbound_count', 0) if online else inbound_counts.get(node.id, 0),
                 'probe_error': probe.get('error') or '',
+                'adblock_applied': probe.get('adblock_applied') if online else None,
             }
         )
 

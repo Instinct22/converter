@@ -207,6 +207,7 @@ def main() -> None:
     if not node_id:
         raise SystemExit(f'Master не создал сервер: {created}')
     print('Сервер в Master:', node_id, flush=True)
+    master.call('POST', f'/api/nodes/{node_id}/adblock')
     adopt_body = {'ssh_user': args.ssh_user, 'ssh_port': 22}
     if args.ssh_password:
         adopt_body['ssh_password'] = args.ssh_password
