@@ -1168,6 +1168,7 @@ def overview(session: SessionDep, refresh_versions: bool = False) -> dict:
                 'udp': st.get('udp'),
                 'inbound_count': probe.get('inbound_count', 0) if online else inbound_counts.get(node.id, 0),
                 'probe_error': probe.get('error') or '',
+                'certificate_warning': probe.get('certificate_warning') or '',
                 'adblock_applied': probe.get('adblock_applied') if online else None,
             }
         )

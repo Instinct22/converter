@@ -91,6 +91,7 @@ if ! apt-get update -qq || ! apt-get install -y -qq curl ca-certificates; then
   exit 1
 fi
 installer=$(mktemp)
+trap 'rm -f "$installer"' EXIT
 if ! curl -fsSL {shlex.quote(INSTALL_URL)} -o "$installer"; then
   echo "MASTER_ERROR=не скачался установщик 3x-ui"
   exit 1
@@ -99,11 +100,18 @@ if ! printf '%s  %s\\n' {INSTALL_SHA256} "$installer" | sha256sum -c -; then
   echo "MASTER_ERROR=контрольная сумма установщика 3x-ui не совпала"
   exit 1
 fi
+if [[ "$XUI_SSL_MODE" == ip ]]; then
+  # A six-day renewal interval leaves less than a day for a failed daily run.
+  if [[ $(grep -c '^        --days 6 ' "$installer") != 1 ]] ||
+     ! sed -i 's/^        --days 6 /        --days 3 /' "$installer"; then
+    echo "MASTER_ERROR=не удалось настроить раннее продление IP-сертификата"
+    exit 1
+  fi
+fi
 if ! bash "$installer"; then
   echo "MASTER_ERROR=установщик 3x-ui завершился с ошибкой"
   exit 1
 fi
-rm -f "$installer"
 if [[ ! -x /usr/local/x-ui/x-ui ]]; then
   echo "MASTER_ERROR=x-ui не появился после установки"
   exit 1
@@ -126,15 +134,35 @@ fi
 panel_port="${{XUI_PANEL_PORT}}"
 base_path="${{XUI_WEB_BASE_PATH}}"
 base_path="${{base_path#/}}"
-probe() {{
-  curl -ksS -o /dev/null -w "%{{http_code}}" --max-time 8 "$1" || true
-}}
-https_code=$(probe "https://127.0.0.1:${{panel_port}}/${{base_path}}/")
-http_code=$(probe "http://127.0.0.1:${{panel_port}}/${{base_path}}/")
-if [[ "$https_code" != "000" && -n "$https_code" ]]; then
+if [[ "$XUI_SSL_MODE" == ip ]]; then
+  has_acme_cron() {{
+    crontab -l 2>/dev/null | grep -Eq '^[[:space:]]*[^#[:space:]].*acme[.]sh.* --cron([[:space:]]|$)'
+  }}
+  if ! has_acme_cron; then
+    /root/.acme.sh/acme.sh --install-cronjob --home /root/.acme.sh >/dev/null
+  fi
+  if ! has_acme_cron || ! systemctl enable --now cron >/dev/null; then
+    echo "MASTER_ERROR=не настроено автоматическое продление IP-сертификата через cron"
+    exit 1
+  fi
+  if ! curl --noproxy '*' --silent --show-error --output /dev/null --max-time 5 \\
+       --retry 5 --retry-connrefused --connect-to "${{host}}:${{panel_port}}:127.0.0.1:${{panel_port}}" \\
+       "https://${{host}}:${{panel_port}}/"; then
+    echo "MASTER_ERROR=панель не отдаёт действительный TLS-сертификат для своего IP"
+    exit 1
+  fi
   scheme=https
-elif [[ "$http_code" != "000" && -n "$http_code" ]]; then
-  scheme=http
+else
+  probe() {{
+    curl -ksS -o /dev/null -w "%{{http_code}}" --max-time 8 "$1" || true
+  }}
+  https_code=$(probe "https://127.0.0.1:${{panel_port}}/${{base_path}}/")
+  http_code=$(probe "http://127.0.0.1:${{panel_port}}/${{base_path}}/")
+  if [[ "$https_code" != "000" && -n "$https_code" ]]; then
+    scheme=https
+  elif [[ "$http_code" != "000" && -n "$http_code" ]]; then
+    scheme=http
+  fi
 fi
 access="${{scheme}}://${{host}}:${{panel_port}}/${{base_path}}"
 if [[ -z "$token" || -z "$host" || "$access" == *"://:"* ]]; then

@@ -140,6 +140,7 @@ def probe_node(node: Node, refresh_versions: bool | None = None) -> dict[str, An
                 out['online_emails'] = []
             if refresh_versions is not None:
                 _probe_admin_details(xui, node, out, refresh_versions)
+            out['certificate_warning'] = xui.certificate_warning
         out['online'] = True
     except Exception as exc:
         out['error'] = str(exc)

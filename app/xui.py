@@ -3,6 +3,9 @@ from __future__ import annotations
 import ipaddress
 import json
 import re
+import ssl
+import time
+from datetime import datetime, timezone
 from typing import Any
 from urllib.parse import quote, urlparse
 
@@ -44,7 +47,6 @@ def require_panel_transport(url: str) -> None:
 
 def panel_tls_context():
     import os
-    import ssl
     import certifi
     from app.settings import DATA_DIR
 
@@ -118,6 +120,8 @@ class XuiClient:
         url = httpx.URL(self.base)
         self.origin = (url.scheme, url.host, url.port)
         self.unreachable = False
+        self.connection_error = 'нет связи с панелью'
+        self.certificate_warning = ''
         headers = {'Accept': 'application/json'}
         token = (node.api_token or '').strip()
         if token:
@@ -126,7 +130,7 @@ class XuiClient:
             timeout=panel_timeout(timeout),
             verify=panel_tls_context(),
             follow_redirects=True,
-            event_hooks={'request': [self._check_destination]},
+            event_hooks={'request': [self._check_destination], 'response': [self._check_certificate_expiry]},
             headers=headers,
         )
         self._logged_in = bool(token)
@@ -135,6 +139,19 @@ class XuiClient:
         url = request.url
         if (url.scheme, url.host, url.port) != self.origin:
             raise XuiError('Панель перенаправляет запрос на другой адрес')
+
+    def _check_certificate_expiry(self, response: httpx.Response) -> None:
+        if not response.request.url.path.endswith('/panel/api/server/status'):
+            return
+        stream = response.extensions.get('network_stream')
+        tls = stream.get_extra_info('ssl_object') if stream else None
+        expires = (tls.getpeercert() or {}).get('notAfter') if tls else None
+        expires_at = ssl.cert_time_to_seconds(expires) if expires else None
+        if expires_at is not None and expires_at - time.time() <= 48 * 3600:
+            deadline = datetime.fromtimestamp(expires_at, timezone.utc)
+            self.certificate_warning = f'TLS-сертификат панели истекает {deadline:%d.%m.%Y %H:%M} UTC'
+        else:
+            self.certificate_warning = ''
 
     def close(self) -> None:
         self.client.close()
@@ -162,7 +179,7 @@ class XuiClient:
         form: bool = False,
     ) -> dict[str, Any]:
         if self.unreachable:
-            raise XuiError('нет связи с панелью')
+            raise XuiError(self.connection_error)
         self.login()
         url = f'{self.base}{path}'
         verb = method or ('POST' if data is not None else 'GET')
@@ -176,7 +193,14 @@ class XuiClient:
                 r = self.client.post(url, json=data if data is not None else {})
         except httpx.TransportError as exc:
             self.unreachable = True
-            raise XuiError('нет связи с панелью') from exc
+            cause = exc
+            while cause is not None:
+                if isinstance(cause, ssl.SSLCertVerificationError):
+                    self.connection_error = ('Истёк TLS-сертификат панели' if cause.verify_code == 10
+                                             else f'Ошибка TLS-сертификата панели: {cause.verify_message}')
+                    break
+                cause = cause.__cause__ or cause.__context__
+            raise XuiError(self.connection_error) from exc
         body = _as_json(r)
         if r.status_code == 404 and not body and path.startswith('/panel/api/'):
             if path.endswith('/scanRealityTarget'):

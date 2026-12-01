@@ -49,7 +49,7 @@ def _job() -> dict:
             elif probe.get('error'):
                 node.last_error = str(probe.get('error'))[:500]
             store_probe(node, probe)
-            for issue in (probe.get('error'), node.panel_check_error, node.xray_check_error):
+            for issue in (probe.get('error'), probe.get('certificate_warning'), node.panel_check_error, node.xray_check_error):
                 if issue:
                     failures.append(f'{node.name}: {issue}')
             session.add(node)

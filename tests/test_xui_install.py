@@ -36,6 +36,16 @@ def test_install_script_leaves_firewall_and_fail2ban_to_master():
     assert wanted_ports(node, {443}) == {22, 80, 443, 25001}
 
 
+def test_ip_install_checks_renewal_and_verified_tls_before_publishing_access():
+    script = remote_script(username='x', password='y', web_base='p', port=23456,
+                           server_ip='203.0.113.1', ssl_mode='ip')
+    assert script.index('sha256sum -c') < script.index('--days 3') < script.index('bash "$installer"')
+    checks = script.split('base_path="${base_path#/}"', 1)[1].split('\nelse\n', 1)[0]
+    assert '--install-cronjob' in checks and 'systemctl enable --now cron' in checks
+    assert '--connect-to' in checks and 'https://${host}:${panel_port}/' in checks
+    assert 'curl -k' not in checks
+
+
 def test_prepare_install_rejects_a_bad_address_and_a_taken_ip(known_install_hosts):
     with _memory() as session:
         try:

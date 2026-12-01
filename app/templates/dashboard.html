@@ -344,19 +344,21 @@ async function loadOverview(refreshVersions = false) {
     if (toggle && !toggle.matches(':focus')) toggle.checked = n.enabled;
     const dot = row.querySelector('[data-dot]');
     if (dot) {
-      dot.classList.remove('ok', 'bad');
-      dot.classList.add(n.online ? 'ok' : 'bad');
+      dot.classList.remove('ok', 'bad', 'warn');
+      dot.classList.add(!n.online ? 'bad' : n.certificate_warning ? 'warn' : 'ok');
     }
     const live = row.querySelector('[data-live]');
     if (live) {
       if (!n.online) live.textContent = n.probe_error || 'нет связи';
       else {
         const bits = [];
+        if (n.certificate_warning) bits.push(n.certificate_warning);
         if (n.cpu != null) bits.push('CPU ' + n.cpu + '%');
         if (n.xray) bits.push('Xray ' + n.xray);
         if (n.tcp != null) bits.push('TCP ' + n.tcp);
         live.textContent = bits.join(' · ') || 'онлайн';
       }
+      live.title = n.certificate_warning || n.probe_error || '';
     }
     // Столбец «Входы» теперь виджет шаблонов: текст не трогем, только ключ сортировки.
     if (n.inbound_count != null) row.dataset.ports = String(n.inbound_count);
